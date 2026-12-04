@@ -4,13 +4,11 @@ Docker-first template with Django REST Framework, token authentication, verified
 
 ## Versions
 
-Verified against the stable releases available on 2026-10-06:
-
 | Component | Version |
 | --- | --- |
 | Python | 3.14.8 |
-| Django | 6.1.2 |
-| Django REST Framework | 3.18.1 |
+| Django | 6.1.4 |
+| Django REST Framework | 3.18.3 |
 | dj-rest-auth | 7.2.0 |
 | django-allauth | 65.19.7 |
 | Celery | 5.6.3 |
