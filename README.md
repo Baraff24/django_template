@@ -21,7 +21,7 @@ Verified against the stable releases available on 2026-10-06:
 | Gunicorn / Uvicorn / Uvicorn worker | 26.2.0 / 0.54.0 / 0.4.0 |
 | Caddy | 2.11.7 |
 
-`requirements.in` contains direct dependencies. `requirements.txt` locks the entire dependency tree with hashes. The Redis client deliberately stays below 6.5 because Celery's Kombu dependency requires it; the Redis server has its own independent version. Allauth's `socialaccount` extra installs the OAuth and cryptography dependencies required by Google and Apple. Django uses Psycopg 3 and standard-library time zones; `psycopg2` and `pytz` are no longer needed.
+`pyproject.toml` declares the project's dependencies. `uv.lock` pins the resolved versions and hashes used locally and in Docker. The Redis client deliberately stays below 6.5 because Celery's Kombu dependency requires it; the Redis server has its own independent version. Allauth's `socialaccount` extra installs the OAuth and cryptography dependencies required by Google and Apple. Django uses Psycopg 3 and standard-library time zones; `psycopg2` and `pytz` are no longer needed.
 
 Release references: [Django](https://www.djangoproject.com/download/), [DRF](https://www.django-rest-framework.org/community/release-notes/), [allauth](https://docs.allauth.org/en/latest/release-notes/recent.html), [official Docker image tags](https://github.com/docker-library/official-images/tree/master/library).
 
@@ -33,6 +33,15 @@ Release references: [Django](https://www.djangoproject.com/download/), [DRF](htt
 4. Create an admin account with `docker compose exec app python manage.py createsuperuser`.
 
 Compose selects `config.settings.development` automatically. Application code and email templates are mounted from the workspace. The server uses Gunicorn with the maintained `uvicorn_worker.UvicornWorker`; restart the app after code changes (`docker compose restart app`). Dependencies are installed at image build time; rebuild after changing them.
+
+For local commands, [install uv](https://docs.astral.sh/uv/getting-started/installation/) and run from the repository root:
+
+```sh
+uv sync --locked
+uv run --locked ruff check app
+```
+
+uv uses the Python version in `.python-version` and creates `.venv`. Ruff is a development dependency, so it's available locally and in the development image.
 
 Database and Redis health checks delay application/worker startup until both services are ready. Startup applies committed migrations and collects static files. Tests and migration generation are explicit development commands:
 
@@ -69,19 +78,18 @@ Browser account pages live under `/api/v1/auth/account/`, separate from the REST
 
 ## Updating dependencies
 
-With [uv](https://docs.astral.sh/uv/) installed, update the direct pins in `requirements.in`, then regenerate the lock file:
+Use `uv add` and `uv remove` to change dependencies. For an update, edit the applicable version in `pyproject.toml` and run `uv lock --upgrade-package <package>`. Commit `pyproject.toml` and `uv.lock` together, then verify the result:
 
 ```sh
-uv pip compile requirements.in --python-version 3.14 --universal --generate-hashes --upgrade --output-file requirements.txt
-docker compose build
-docker compose up -d
-docker compose exec app python -m pip check
+uv sync --locked
+uv pip check
+docker compose up --build -d
 docker compose exec app python manage.py check
 docker compose exec app python manage.py makemigrations --check --dry-run
 docker compose exec app python manage.py test accounts
 ```
 
-Python 3.12 or later is required by Django 6.1; the supplied image and `.python-version` use Python 3.14.8. The Python container does not need compilers or PostgreSQL development headers because Psycopg uses its binary distribution.
+The project targets Python 3.14. The image and `.python-version` use 3.14.8. Docker installs dependencies with `uv sync --locked` at build time and uses the resulting environment at runtime. The production image excludes the development dependency group.
 
 ## Upgrading an existing deployment
 

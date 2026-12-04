@@ -1,6 +1,9 @@
 services:
   app:
-    build: .
+    build: &app_build
+      context: .
+      args:
+        UV_NO_DEV: "true"
     restart: unless-stopped
     env_file:
       - ./.env
@@ -30,7 +33,7 @@ services:
       retries: 20
 
   celery:
-    build: .
+    build: *app_build
     restart: unless-stopped
     command: ["/scripts/docker/starter_celery.sh"]
     env_file:
@@ -47,7 +50,7 @@ services:
         condition: service_healthy
 
   celery-beat:
-    build: .
+    build: *app_build
     restart: unless-stopped
     command: ["celery", "-A", "config", "beat", "--loglevel=info", "--schedule=/data/celery/celerybeat-schedule"]
     env_file:
